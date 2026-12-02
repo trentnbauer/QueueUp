@@ -7,6 +7,17 @@ import { env } from '../config/env.js';
 
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 const SESSION_KEY_PREFIX = 'sess:';
+// KEYS[1] session key; ARGV: expected generation, new JSON, store id, TTL seconds. Returns 1 if written.
+const COMPARE_AND_SET_LUA = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local meta = cjson.decode(raw)['__fastifySessionMetadata']
+local generation = ARGV[3]
+if type(meta) == 'table' and type(meta['generation']) == 'string' then generation = meta['generation'] end
+if generation ~= ARGV[1] then return 0 end
+redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[4])
+return 1
+`;
 
 class RedisSessionStore {
   get(sessionId: string, callback: (err: unknown, session?: any) => void): void {
@@ -20,6 +31,20 @@ class RedisSessionStore {
     redis
       .set(SESSION_KEY_PREFIX + sessionId, JSON.stringify(session), 'EX', SESSION_TTL_SECONDS)
       .then(() => callback())
+      .catch((err) => callback(err));
+  }
+
+  // Required since @fastify/session 11.2: saving an already-persisted session must only overwrite it
+  // if nobody regenerated/replaced it meanwhile. Same rule as the library's MemoryStore, done in Lua
+  // so the read-compare-write is atomic. Sessions saved before the upgrade carry no metadata, so
+  // their generation falls back to the store id (as in the library's getSessionGeneration).
+  compareAndSet(sessionId: string, expectedGeneration: string, session: unknown, callback: (err?: unknown) => void): void {
+    redis
+      .eval(COMPARE_AND_SET_LUA, 1, SESSION_KEY_PREFIX + sessionId, expectedGeneration, JSON.stringify(session), sessionId, SESSION_TTL_SECONDS)
+      .then((ok) => {
+        if (ok === 1) return callback();
+        callback(Object.assign(new Error('The session does not exist or has changed'), { code: 'ENOENT' }));
+      })
       .catch((err) => callback(err));
   }
 
