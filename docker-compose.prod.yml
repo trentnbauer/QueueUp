@@ -1,9 +1,75 @@
 name: squadqueue
 
 services:
-  postgres:
+  # One-off move of existing data from Postgres 18 to 19: data directories don't carry across major
+  # versions, so this dumps the 18 data (volume path 18/docker) for the postgres service to restore.
+  # It does nothing on a new install or once the data has moved. The 18 data is left in place as a
+  # fallback and can be deleted once 19 is running well. On the next major bump, move this service to
+  # the outgoing version and update the paths here and in the postgres entrypoint.
+  postgres-upgrade:
     image: postgres:18-alpine
+    restart: "no"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-squadqueue}
+      POSTGRES_DB: ${POSTGRES_DB:-squadqueue}
+    volumes:
+      - postgres:/var/lib/postgresql
+    entrypoint:
+      - bash
+      - -euc
+      - |
+        old=/var/lib/postgresql/18/docker dump=/var/lib/postgresql/upgrade-18-to-19.dump
+        if [ ! -s "$$old/PG_VERSION" ] || [ -s /var/lib/postgresql/19/docker/PG_VERSION ] || [ -s "$$dump" ]; then exit 0; fi
+        # Two servers on one data directory would corrupt it, so never start a second one.
+        if pg_isready -q -h postgres -t 3; then
+          echo 'Postgres 18 is still running. Stop the stack (docker compose down) and start it again to move the data to Postgres 19.' >&2
+          exit 1
+        fi
+        echo 'Dumping the Postgres 18 data for Postgres 19...'
+        gosu postgres pg_ctl -D "$$old" -o "-c listen_addresses=''" -w start
+        pg_dump -U "$$POSTGRES_USER" -Fc -f "$$dump.partial" "$$POSTGRES_DB"
+        gosu postgres pg_ctl -D "$$old" -m fast -w stop
+        mv "$$dump.partial" "$$dump"
+
+  postgres:
+    image: postgres:19-alpine
     restart: unless-stopped
+    depends_on:
+      postgres-upgrade:
+        condition: service_completed_successfully
+    # The stock entrypoint, plus restoring the dump postgres-upgrade leaves after a major-version move. It
+    # restores into a separate directory and only moves it into place once complete, so a failed restore
+    # is retried on the next start instead of booting a half-filled database.
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        export dump=/var/lib/postgresql/upgrade-18-to-19.dump
+        if [ -s "$$dump" ] && [ ! -s "$$PGDATA/PG_VERSION" ]; then
+          echo 'Restoring the Postgres 18 data into Postgres 19...'
+          final="$$PGDATA"
+          export PGDATA="$$final.upgrading"
+          rm -rf "$$PGDATA"
+          source docker-entrypoint.sh
+          docker_setup_env
+          docker_create_db_directories
+          gosu postgres bash -ec '
+            source docker-entrypoint.sh
+            docker_setup_env
+            docker_init_database_dir
+            pg_setup_hba_conf
+            export PGPASSWORD="$$POSTGRES_PASSWORD"
+            docker_temp_server_start
+            docker_setup_db
+            pg_restore -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" --no-owner --no-acl --exit-on-error --single-transaction "$$dump"
+            docker_temp_server_stop'
+          rm -rf "$$final"
+          mv "$$PGDATA" "$$final"
+          export PGDATA="$$final"
+          rm "$$dump"
+          echo 'Postgres 19 now has the data.'
+        fi
+        exec docker-entrypoint.sh postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-squadqueue}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
