@@ -89,6 +89,10 @@ Some other things to note:
 
 Every setting is described in `.env.example`. The gg.deals, IGDB, ScanDex, Turnstile, Xbox, AI and Cloudflare Tunnel keys can also be entered later on the Administrator page (**Settings → Administrator**) instead of the env file (an env var always wins over a value saved there).
 
+### Postgres 18 to 19
+
+The compose files moved from Postgres 18 to 19. Get the new compose file and run `docker compose up -d` as usual. A one-off `postgres-upgrade` step copies your data across on the first start, which takes longer than usual on a large database. If it says Postgres 18 is still running, run `docker compose down` and then `docker compose up -d`. The old data stays in the `postgres` volume (under `18/`) as a fallback until you delete it.
+
 ### Behind a reverse proxy
 
 If you put a reverse proxy in front of QueueUp, make sure it passes **WebSocket** upgrades through: the mini games run over a WebSocket, and the server refuses a connection from a page that is not at `APP_BASE_URL`, so `APP_BASE_URL` must be the address people actually use. Cloudflare Tunnel, NGINX Proxy Manager and Traefik pass them by default; for plain nginx add `proxy_http_version 1.1;` and the `Upgrade` and `Connection` headers. Lobbies live in the server's memory, so run a single server container (the compose files do). See the [Deployment wiki page](https://github.com/trentnbauer/QueueUp/wiki/Deployment) for more.
