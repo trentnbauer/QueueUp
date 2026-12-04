@@ -79,3 +79,58 @@ The running app reports exactly which build it is - `GET /api/version` (no auth 
 ## Health check details
 
 `/healthz` (see `server/src/routes/health.ts`) checks Postgres (`SELECT 1`) and Redis (`PING`) directly rather than trusting connection-pool state, with a 3-second timeout per check so a fully unreachable dependency can't hang the endpoint. It returns `200` with `{"status":"ok","checks":{"database":"ok","redis":"ok"}}` when both are reachable, or `503` with `"error"` for whichever isn't.
+
+
+## Installation reference
+
+# Running your own instance of QueueUp
+## Prerequisites:
+
+- Docker + Docker Compose
+- A free [gg.deals API key](https://gg.deals/api/) (account settings → API) — used for live pricing
+- A free IGDB app via [Twitch developer console](https://dev.twitch.tv/console/apps) (Category: "Application Integration") — used for game search/identity
+- A free [Steam API key](https://steamcommunity.com/dev) for importing Steam games (required to match games with gg.deals)
+- Optional: A free [ScanDex API key](https://scandex.gamery.app/documentation/pricing/) - used for importing physical games via barcode scan
+- Optional: People can link their public [Exophase](https://www.exophase.com/) profile to sync PlayStation, Xbox, Steam, Epic, GOG and more with nothing to install (no server setup needed)
+- Optional: People can link their [RetroAchievements](https://retroachievements.org/) username and web API key to sync the retro games on their profile and approve the ones they've beaten (no server setup needed)
+- Optional: People can also link PlayStation directly (a one-off NPSSO code from Sony's sign-in cookie, no server setup needed) to sync their purchased PS4 and PS5 games, on a best-effort basis
+- Optional: A Microsoft (Azure) app registration for the native **Xbox library sync** - people link their Xbox account with a short code and sync without Playnite (setup steps are in `.env.example`, under `XBOX_CLIENT_ID`). The same app can also power **Sign in with Xbox** once you add a redirect URI and set `XBOX_SIGN_IN=true`
+- Optional: Install the [QueueUp Playnite extension](https://github.com/trentnbauer/QueueUpPlayniteExtension) to push your entire Playnite library (including Xbox, PlayStation, and Nintendo games) into QueueUp - set up from **Settings → Libraries** (or Add game → Import) once your instance is running
+- Optional: People can import the games they own on [itch.io](https://itch.io) with a one-time API key that isn't stored, or a CSV/JSON list (a spreadsheet, a Backloggd or Grouvee export, or a Google Play Takeout file) (no server setup needed)
+- A sign-in method (Google, Discord, Steam, Xbox, or a generic OIDC provider like Authelia/Keycloak/Authentik)
+- Optional: A free [Cloudflare Turnstile](https://dash.cloudflare.com/?to=/:account/turnstile) widget - adds a captcha to the sign-in page
+- Optional: A free [Cloudflare Tunnel](https://one.dash.cloudflare.com/) - reach QueueUp from the internet without opening a port (QueueUp runs the tunnel itself)
+
+## Docker Compose
+
+1. Download the Docker Compose Prod file and one of the example env files:
+   - [`.env.minimal.example`](https://github.com/trentnbauer/QueueUp/blob/main/.env.minimal.example) - only what's needed to run (database password, address, a sign-in method, IGDB)
+   - [`.env.recommended.example`](https://github.com/trentnbauer/QueueUp/blob/main/.env.recommended.example) - adds prices, Steam, and Cloudflare's sign-in captcha and tunnel
+   - [`.env.example`](https://github.com/trentnbauer/QueueUp/blob/main/.env.example) - the full reference, every setting explained
+2. Read and edit the env file to include your API keys, OAuth details etc.
+3. Rename the compose file to docker-compose.yaml
+4. Rename the env file to .env
+5. Run `docker-compose up` to start the stack
+
+The `latest` image moves with every release; pin `X.Y.Z` (or `X.Y`, `X`) to choose when you update. See [docs/releases.md](https://github.com/trentnbauer/QueueUp/blob/main/docs/releases.md) for how versions are numbered.
+
+Every setting is described in `.env.example`. The gg.deals, IGDB, ScanDex, Turnstile, Xbox, AI and Cloudflare Tunnel keys can also be entered later on the Administrator page (**Settings → Administrator**) instead of the env file (an env var always wins over a value saved there).
+
+### Postgres 18 to 19
+
+The compose files moved from Postgres 18 to 19. Get the new compose file and run `docker compose up -d` as usual. A one-off `postgres-upgrade` step copies your data across on the first start, which takes longer than usual on a large database. If it says Postgres 18 is still running, run `docker compose down` and then `docker compose up -d`. The old data stays in the `postgres` volume (under `18/`) as a fallback until you delete it.
+
+### Behind a reverse proxy
+
+If you put a reverse proxy in front of QueueUp, make sure it passes **WebSocket** upgrades through: the mini games run over a WebSocket, and the server refuses a connection from a page that is not at `APP_BASE_URL`, so `APP_BASE_URL` must be the address people actually use. Cloudflare Tunnel, NGINX Proxy Manager and Traefik pass them by default; for plain nginx add `proxy_http_version 1.1;` and the `Upgrade` and `Connection` headers. Lobbies live in the server's memory, so run a single server container (the compose files do). See the [Deployment wiki page](https://github.com/trentnbauer/QueueUp/wiki/Deployment) for more.
+
+### With a locally hosted AI
+
+[`docker-compose.local-ai.yml`](https://github.com/trentnbauer/QueueUp/blob/main/docker-compose.local-ai.yml) is the same stack plus an [Ollama](https://ollama.com) server running a small model (`llama3.2:3b` by default), already set up as the server-wide AI so every user gets the AI features without their own key. Use it instead of the Prod file with the same `.env` (`docker compose -f docker-compose.local-ai.yml up -d`). The first start downloads the model (about 2 GB), and it needs roughly 4 GB of free RAM; set `OLLAMA_MODEL` in `.env` to use a different one (or several, separated by commas), and `OLLAMA_PRUNE=true` to delete any other downloaded models to free disk space. The file explains the rest, including how to give Ollama an NVIDIA GPU.
+
+## Backups
+
+QueueUp takes a database backup **every night at 03:00 (server time) by default**, keeps the latest 14, and writes them to the `backups` volume (`BACKUP_DIR`, `/backups` in the compose file). Administrators manage it from **Administrator settings → Backups**: switch it off, change the schedule (a cron expression such as `0 3 * * *`), change how many to keep, back up now, download, delete, **restore**, or **import** a backup file from another server. Everything but backing up now needs a Super administrator. Restoring replaces the entire database and takes a safety backup of the current data first. Set `TZ` on the container to change the time zone the schedule uses. Restores need the Postgres user to be a superuser (the one the bundled compose file creates is). For disaster recovery, copy the `backups` volume (or download files from the admin page) somewhere off the host.
+
+Integration keys entered in **Administrator settings** (gg.deals, IGDB, ScanDex, Turnstile, the AI key, the SMTP password, the tunnel token) are stored encrypted with a key derived from `SESSION_SECRET`, so a backup file doesn't expose them. The same goes for people's own library logins and AI keys, and each room's Discord webhook URL. Keys set as environment variables never go in the database at all. When you restore or import a backup made with a different `SESSION_SECRET`, QueueUp asks for that server's session key so the keys come across; without it, everything else restores and those keys need entering again.
+
