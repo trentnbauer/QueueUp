@@ -1,20 +1,26 @@
 name: Build and Publish Docker Image
 
+# When a pull request is merged into main, its "release:" label decides the next version, the same as Frames:
+#   release: fix    1.2.3 -> 1.2.4      release: minor  1.2.3 -> 1.3.0
+#   release: major  1.2.3 -> 2.0.0      release: none   no release
+# A release builds and publishes the image, then tags the version and creates its GitHub release.
+# The rules live in .github/scripts/next-version.sh; the "Release label" check (pr-label.yml) makes
+# sure every pull request has exactly one of the labels.
 on:
-  # Every 6 hours — only actually builds/pushes if check-for-changes finds
-  # commits since the last successful build that touch something baked into
-  # the image (see the check-for-changes job below), so this caps Docker image
-  # builds at four per day, and an idle or docs-only stretch builds nothing.
-  schedule:
-    - cron: '0 */6 * * *'
-  # Run it by hand to get a new image now instead of waiting for the next slot. It follows the same
-  # rule as the scheduled run: it builds only if something in the image changed since the last build,
-  # and otherwise finishes at once (the latest image is already current).
-  workflow_dispatch: {}
+  push:
+    branches: [main]
+  # Publish a release by hand, for example to pick up a new base image without a code change.
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'How much the version goes up'
+        required: true
+        default: fix
+        type: choice
+        options: [fix, minor, major]
 
+# One at a time, in order, so two quick merges never pick the same number.
 concurrency:
-  # A manual dispatch and a scheduled run racing each other would both try
-  # to move the docker-build-marker tag and push to the same image tags.
   group: build-docker-image
   cancel-in-progress: false
 
@@ -22,28 +28,25 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
-  check-for-changes:
-    # DISABLED while other repo changes are landing — remove this line to
-    # re-enable (build-and-push depends on this job's outputs, so disabling
-    # just this one is enough to disable the whole workflow).
-    if: true
+  version:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
     outputs:
-      has_changes: ${{ steps.changelog.outputs.has_changes }}
-      description: ${{ steps.changelog.outputs.description }}
+      description: ${{ steps.next.outputs.description }}
       image_name: ${{ steps.image_name.outputs.image_name }}
       # vX.Y.Z (with the leading "v", matching the git tag) and the same value without it (the
-      # more common convention for a Docker tag) - see the versioning step below.
-      new_version: ${{ steps.changelog.outputs.new_version }}
-      new_version_bare: ${{ steps.changelog.outputs.new_version_bare }}
+      # more common convention for a Docker tag). Empty when there is nothing to release.
+      new_version: ${{ steps.next.outputs.new_version }}
+      new_version_bare: ${{ steps.next.outputs.new_version_bare }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
-          # Full history + tags, needed to diff against the previous build's
-          # marker tag.
+          # Full history and tags: the next version is worked out from the existing tags.
           fetch-depth: 0
 
       # ghcr.io image refs must be lowercase, but github.repository preserves
@@ -53,130 +56,35 @@ jobs:
         id: image_name
         run: echo "image_name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
-      - name: List changes since the last build
-        id: changelog
-        # docker-build-marker is moved to HEAD at the end of every build that
-        # actually runs (see build-and-push), so this always covers exactly
-        # what's new since the image now on ghcr.io was built. No marker yet
-        # (first-ever run) always counts as "has changes", to establish one.
-        # A manual run is held to the same rule as the scheduled one - there is nothing to publish
-        # when nothing changed.
+      - name: Work out the next version from the pull request's release label
+        id: next
+        env:
+          MANUAL_RELEASE: ${{ inputs.release }}
         run: |
-          if git rev-parse -q --verify refs/tags/docker-build-marker >/dev/null; then
-            RANGE="docker-build-marker..HEAD"
-            HAS_MARKER=true
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            labels="release: $MANUAL_RELEASE"
           else
-            RANGE="$(git rev-list --max-parents=0 HEAD)..HEAD"
-            HAS_MARKER=false
+            pr="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" --jq '.[0].number // empty')"
+            if [ -z "$pr" ]; then echo "No pull request for this commit: no release." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+            labels="$(gh api "repos/${GITHUB_REPOSITORY}/issues/$pr" --jq '[.labels[].name] | join(",")')"
+            echo "Pull request #$pr, labels: $labels"
           fi
+          previous="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | sort -V | tail -1)"
+          version="$(git tag --list 'v*' | .github/scripts/next-version.sh "$labels")"
+          if [ -z "$version" ]; then echo "Labelled release: none, so no release." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then echo "v$version already exists."; exit 1; fi
 
-          # Only commits touching a file the image is built from count - a docs-only, README-only,
-          # CI-only, etc. change would produce an image identical to the last one. Mirrors what
-          # docker/Dockerfile.server COPYs (plus the changelog generator run before the build);
-          # keep in sync if the Dockerfile's inputs change. The marker only moves on a real build,
-          # so skipped commits stay in range and are included once an image-relevant commit lands.
-          IMAGE_PATHS=(
-            package.json package-lock.json tsconfig.base.json
-            packages server web
-            docker/Dockerfile.server docker/server-entrypoint.sh
-            .github/scripts/generate-changelog.sh
-          )
-
-          COUNT=$(git rev-list --count "$RANGE" -- "${IMAGE_PATHS[@]}" 2>/dev/null || echo 0)
-
-          if [ "$HAS_MARKER" = true ] && [ "$COUNT" -eq 0 ]; then
-            HAS_CHANGES=false
-          else
-            HAS_CHANGES=true
-          fi
-
-          # Dev-facing form for the step summary, with hashes for traceability.
-          MULTI=$(git log "$RANGE" --pretty=format:'- %s (%h)' -- "${IMAGE_PATHS[@]}" | head -n 30)
-          if [ -z "$MULTI" ]; then
-            MULTI="No commits since the last image build."
-          fi
-
-          # End-user-facing form for the published image description: one bullet per PR title,
-          # no hash - squash-merge commit subjects are already "<PR title> (#N)", so this is a
-          # PR-title changelog without a second GitHub API round trip. OCI annotation values (unlike
-          # a Docker LABEL) can safely hold literal newlines, so this is an actual bullet list, not
-          # a semicolon-joined wall of text.
-          BULLETS=$(git log "$RANGE" --pretty=format:'- %s' -- "${IMAGE_PATHS[@]}" | head -n 30)
-          if [ -z "$BULLETS" ]; then
-            BULLETS="- No commits since the last image build."
-          fi
-
-          # Flags any commit in range with a proper Conventional Commits "BREAKING CHANGE:" footer
-          # (anchored to the start of a line, with the colon, rather than a bare substring match -
-          # a commit that merely *talks about* breaking changes in prose shouldn't false-positive
-          # on itself) or a "!" before the type's colon (e.g. "feat!:") - the other standard
-          # Conventional Commits way to flag one. Also doubles as this build's major/minor/patch
-          # version bump signal below: a bare "fix:"/no-recognized-prefix commit (this repo's
-          # history predates this convention, so most commits are the latter) is a patch, "feat:"
-          # is a minor, either breaking-change form is a major - highest tier across every commit
-          # in range wins, so one breaking commit outweighs any number of feature/fix commits
-          # alongside it.
-          BREAKING=""
-          BUMP="patch"
-          for commit_hash in $(git rev-list "$RANGE" -- "${IMAGE_PATHS[@]}" 2>/dev/null); do
-            SUBJECT=$(git log -1 --format='%s' "$commit_hash")
-            if git log -1 --format='%B' "$commit_hash" | grep -qiE '^BREAKING CHANGE:' || echo "$SUBJECT" | grep -qE '^[a-z]+(\([^)]*\))?!:'; then
-              BREAKING="${BREAKING}- $SUBJECT"$'\n'
-              BUMP="major"
-            elif [ "$BUMP" != "major" ] && echo "$SUBJECT" | grep -qE '^feat(\([^)]*\))?:'; then
-              BUMP="minor"
-            fi
-          done
-
-          DESCRIPTION="$BULLETS"
-          if [ -n "$BREAKING" ]; then
-            DESCRIPTION="${DESCRIPTION}"$'\n\n'"⚠️ Breaking changes:"$'\n'"${BREAKING}"
-          fi
-          # Keep it from growing unbounded.
-          DESCRIPTION=$(echo "$DESCRIPTION" | cut -c1-2000)
-
-          # Current version is the highest vX.Y.Z tag on file (this workflow is the only thing
-          # that creates them - see "Tag this build's version" below), or v1.0.0 if none exists yet
-          # (the one-time bootstrap for the first build under this scheme - not itself subject to
-          # $BUMP, since applying a bump computed from this repo's *entire* prior history, which
-          # predates the versioning scheme entirely, wouldn't mean anything).
-          CURRENT_VERSION=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | sort -V | tail -1)
-          if [ -z "$CURRENT_VERSION" ]; then
-            NEW_VERSION="v1.0.0"
-          else
-            VERSION_NUM="${CURRENT_VERSION#v}"
-            MAJOR=$(echo "$VERSION_NUM" | cut -d. -f1)
-            MINOR=$(echo "$VERSION_NUM" | cut -d. -f2)
-            PATCH=$(echo "$VERSION_NUM" | cut -d. -f3)
-            case "$BUMP" in
-              major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
-              minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
-              patch) PATCH=$((PATCH + 1)) ;;
-            esac
-            NEW_VERSION="v${MAJOR}.${MINOR}.${PATCH}"
-          fi
-
-          echo "has_changes=$HAS_CHANGES" >> "$GITHUB_OUTPUT"
-          echo "new_version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
-          echo "new_version_bare=${NEW_VERSION#v}" >> "$GITHUB_OUTPUT"
+          # For the image description on ghcr.io: one bullet per commit since the last release. Squash-merge
+          # subjects are already "<PR title> (#N)". OCI annotation values can hold newlines.
+          DESCRIPTION="$(git log -n 30 ${previous:+"$previous..HEAD"} --pretty=format:'- %s' | cut -c1-2000)"
+          echo "new_version=v$version" >> "$GITHUB_OUTPUT"
+          echo "new_version_bare=$version" >> "$GITHUB_OUTPUT"
           {
             echo "description<<EOF"
             echo "$DESCRIPTION"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
-
-          {
-            echo "## Changes since the last image build"
-            echo ""
-            echo "$MULTI"
-            echo ""
-            echo "**Will build/push a new image:** $HAS_CHANGES"
-            if [ "$HAS_CHANGES" = false ]; then
-              echo ""
-              echo "Nothing in the image has changed since the last build, so the latest image on ghcr.io is already up to date. No new image was built."
-            fi
-            echo "**New version:** $NEW_VERSION (bump: $BUMP)"
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "**New version:** v$version (from ${previous:-nothing})" >> "$GITHUB_STEP_SUMMARY"
 
   # Builds each platform on a runner that's actually that architecture, instead of one job doing
   # both via docker/setup-qemu-action - QEMU-emulated npm ci/tsc/vite build/esbuild (this Dockerfile
@@ -185,8 +93,8 @@ jobs:
   # only (no tags yet); `merge` below combines both digests into one multi-arch manifest and applies
   # the real tags to that.
   build:
-    needs: check-for-changes
-    if: needs.check-for-changes.outputs.has_changes == 'true'
+    needs: version
+    if: needs.version.outputs.new_version != ''
     permissions:
       contents: read
       packages: write
@@ -212,7 +120,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Labels PRs merged since the last release with the version this run publishes.
-          CHANGELOG_NEXT_VERSION: ${{ needs.check-for-changes.outputs.new_version }}
+          CHANGELOG_NEXT_VERSION: ${{ needs.version.outputs.new_version }}
         run: .github/scripts/generate-changelog.sh
 
       - name: Set up Docker Buildx
@@ -245,7 +153,7 @@ jobs:
           cache-from: type=gha,scope=${{ steps.platform.outputs.slug }}
           cache-to: type=gha,mode=max,scope=${{ steps.platform.outputs.slug }}
           build-args: |
-            APP_VERSION=${{ needs.check-for-changes.outputs.new_version }}
+            APP_VERSION=${{ needs.version.outputs.new_version }}
             APP_SHA=${{ github.sha }}
           # No description label here (it used to duplicate the one below) - it never actually
           # reached ghcr.io's UI for a multi-arch image anyway (that reads the *index* annotation
@@ -253,7 +161,7 @@ jobs:
           # the description is a real bullet list it can't safely go in a labels: block either way
           # (that input is newline-delimited, one label per line - a value containing its own
           # newlines would corrupt the parsing).
-          outputs: type=image,name=${{ env.REGISTRY }}/${{ needs.check-for-changes.outputs.image_name }},push-by-digest=true,name-canonical=true,push=true
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ needs.version.outputs.image_name }},push-by-digest=true,name-canonical=true,push=true
 
       - name: Export digest
         run: |
@@ -273,7 +181,7 @@ jobs:
   # manifest list and applies the real tags/labels to that - this is the step that actually makes
   # `docker pull ghcr.io/.../queueup:latest` transparently resolve to the right architecture.
   merge:
-    needs: [check-for-changes, build]
+    needs: [version, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -303,7 +211,7 @@ jobs:
       - name: Compute rolling major/major.minor tags
         id: rolling
         run: |
-          VERSION="${{ needs.check-for-changes.outputs.new_version_bare }}"
+          VERSION="${{ needs.version.outputs.new_version_bare }}"
           echo "major=$(echo "$VERSION" | cut -d. -f1)" >> "$GITHUB_OUTPUT"
           echo "major_minor=$(echo "$VERSION" | cut -d. -f1-2)" >> "$GITHUB_OUTPUT"
 
@@ -311,8 +219,8 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ${{ env.REGISTRY }}/${{ needs.check-for-changes.outputs.image_name }}
-          # major.minor.patch (see check-for-changes' versioning step) plus the standard rolling
+          images: ${{ env.REGISTRY }}/${{ needs.version.outputs.image_name }}
+          # major.minor.patch (see the version job) plus the standard rolling
           # "major" and "major.minor" tags alongside it (e.g. 2, 2.1 alongside 2.1.3) - the usual
           # convention for pinning to "any patch within 2.1" or "any minor within 2" - computed
           # in the step above rather than left to metadata-action's own semver type, since that
@@ -323,8 +231,8 @@ jobs:
           tags: |
             type=raw,value=latest
             type=sha,format=short
-            type=raw,value=${{ needs.check-for-changes.outputs.new_version_bare }}
-            type=raw,value=${{ needs.check-for-changes.outputs.new_version }}
+            type=raw,value=${{ needs.version.outputs.new_version_bare }}
+            type=raw,value=${{ needs.version.outputs.new_version }}
             type=raw,value=${{ steps.rolling.outputs.major }}
             type=raw,value=${{ steps.rolling.outputs.major_minor }}
 
@@ -341,34 +249,27 @@ jobs:
           docker buildx imagetools create \
             $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
             --annotation "index:org.opencontainers.image.description=$DESCRIPTION" \
-            $(printf '${{ env.REGISTRY }}/${{ needs.check-for-changes.outputs.image_name }}@sha256:%s ' *)
+            $(printf '${{ env.REGISTRY }}/${{ needs.version.outputs.image_name }}@sha256:%s ' *)
         env:
           DOCKER_METADATA_OUTPUT_JSON: ${{ steps.meta.outputs.json }}
-          DESCRIPTION: ${{ needs.check-for-changes.outputs.description }}
+          DESCRIPTION: ${{ needs.version.outputs.description }}
 
       - name: Inspect pushed manifest
-        run: docker buildx imagetools inspect ${{ env.REGISTRY }}/${{ needs.check-for-changes.outputs.image_name }}:latest
+        run: docker buildx imagetools inspect ${{ env.REGISTRY }}/${{ needs.version.outputs.image_name }}:latest
 
       - name: Tag this build's version
-        # Unlike docker-build-marker above, a version tag is permanent and never moved once
-        # created - it's the historical record check-for-changes' next run reads the highest of
-        # (via `git tag -l 'v*.*.*' | sort -V | tail -1`) to compute the *next* bump from.
+        # Tagged only once the image is published, so a failed build never uses up a version number.
         run: |
-          git tag ${{ needs.check-for-changes.outputs.new_version }}
-          git push origin ${{ needs.check-for-changes.outputs.new_version }}
+          git tag ${{ needs.version.outputs.new_version }}
+          git push origin ${{ needs.version.outputs.new_version }}
 
       - name: Create the GitHub release
         # Same as Frames: a release per version whose notes list the pull requests merged since the
-        # previous version. The start tag is given because older versions have tags but no release.
+        # previous version. The start tag is given because versions before v1.6.93 have tags but no release.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ needs.check-for-changes.outputs.new_version }}
+          VERSION: ${{ needs.version.outputs.new_version }}
         run: |
           git fetch --tags --quiet origin
           previous="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | grep -vx "$VERSION" | sort -V | tail -1)"
           gh release create "$VERSION" --verify-tag --title "$VERSION" --generate-notes ${previous:+--notes-start-tag "$previous"}
-
-      - name: Move last-build marker to this commit
-        run: |
-          git tag -f docker-build-marker
-          git push origin docker-build-marker --force

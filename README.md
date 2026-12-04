@@ -90,6 +90,8 @@ Some other things to note:
 4. Rename the env file to .env
 5. Run `docker-compose up` to start the stack
 
+The `latest` image moves with every release; pin `X.Y.Z` (or `X.Y`, `X`) to choose when you update. See [docs/releases.md](docs/releases.md) for how versions are numbered.
+
 Every setting is described in `.env.example`. The gg.deals, IGDB, ScanDex, Turnstile, Xbox, AI and Cloudflare Tunnel keys can also be entered later on the Administrator page (**Settings → Administrator**) instead of the env file (an env var always wins over a value saved there).
 
 ### Postgres 18 to 19
