@@ -110,6 +110,7 @@ services:
       SESSION_SECRET: ${SESSION_SECRET}
       TRUST_PROXY: ${TRUST_PROXY:-true}
       PRIVATE_INSTANCE: ${PRIVATE_INSTANCE:-false}          # Optional - true makes every user everyone's friend
+      CROWDSEC_DISABLE: ${CROWDSEC_DISABLE:-false}          # Optional - true switches CrowdSec blocking off (set it up on the Administrator page)
       LEGAL_CONTACT: ${LEGAL_CONTACT:-}                        # Optional - contact shown on the terms and privacy pages
       TERMS_FILE: ${TERMS_FILE:-}                              # Optional - path to a Markdown file replacing the default terms
       PRIVACY_FILE: ${PRIVACY_FILE:-}                          # Optional - path to a Markdown file replacing the default privacy text

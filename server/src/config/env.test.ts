@@ -14,6 +14,7 @@ function baseEnv(overrides: Partial<Env> = {}): Env {
     LOG_REQUESTS: false,
     CLOUDFLARED_PATH: 'cloudflared',
     PRIVATE_INSTANCE: false,
+    CROWDSEC_DISABLE: false,
     PLAYTIME_TRACKING_ENABLED: false,
     AI_ALLOW_USER_SETTINGS: true,
     AI_ALLOW_USER_BASE_URL: false,

@@ -40,6 +40,7 @@ import type {
 import { MAX_ACTIVE_API_KEYS, MAX_API_KEY_EXPIRY_DAYS } from '@queueup/shared';
 import { unlockActivityBadges, unlockBadgeQuietly, unlockFeatureBadges } from '../services/badges.js';
 import { purgeDeletedRoomsCreatedBy } from '../services/roomDeletion.js';
+import { reportFailure } from '../services/crowdsec.js';
 
 function toApiKeySummary(key: {
   id: string;
@@ -181,6 +182,7 @@ export default async function authRoutes(app: FastifyInstance) {
     // page. A failure goes back there with a flag so the page can say so, not to a JSON error.
     const turnstile = await getTurnstileConfig();
     if (turnstile && !(await verifyTurnstileToken(turnstile.secretKey, request.query.captcha, request.ip))) {
+      reportFailure(request.ip, 'captcha');
       return reply.redirect(`${env.APP_BASE_URL}${env.APP_BASE_URL.includes('?') ? '&' : '?'}signin=captcha`);
     }
 

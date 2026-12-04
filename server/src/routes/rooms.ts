@@ -34,6 +34,7 @@ import { blockedIdsOf, isBlockedEitherWay } from '../services/blocks.js';
 import { DISCORD_EVENT_KEYS, normalizeSpinTheme, resolveDiscordEvents, ROOM_PLATFORM_LABELS, SPIN_WHEEL_THEMES, type SpinDefaults } from '@queueup/shared';
 import { parseSpinFilters } from '../services/spinFilters.js';
 import { recentlyDeletedRooms, restoreRoom, ROOM_RETENTION_DAYS, softDeleteRoom, toDeletedRoomSummary, wasRoomMaster } from '../services/roomDeletion.js';
+import { reportFailure } from '../services/crowdsec.js';
 
 /** #rrggbb - the only colour format a room accent may take (it ends up in inline styles). */
 const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
@@ -228,7 +229,10 @@ export default async function roomRoutes(app: FastifyInstance) {
       where: { inviteCode: String(request.params.code ?? '').trim() },
       select: { name: true, accentColor: true, deletedAt: true, _count: { select: { members: true } } },
     });
-    if (!room || room.deletedAt) throw new HttpError(404, 'This invite link is invalid or has expired');
+    if (!room || room.deletedAt) {
+      reportFailure(request.ip, 'invite_code');
+      throw new HttpError(404, 'This invite link is invalid or has expired');
+    }
     return { room: { name: room.name, accentColor: room.accentColor, memberCount: room._count.members } };
   });
 
@@ -243,7 +247,10 @@ export default async function roomRoutes(app: FastifyInstance) {
       if (typeof inviteCode !== 'string' || !inviteCode.trim()) throw new HttpError(400, 'Invite code is required');
 
       const room = await prisma.room.findUnique({ where: { inviteCode: inviteCode.trim() } });
-      if (!room || room.deletedAt) throw new HttpError(404, 'Invalid invite code');
+      if (!room || room.deletedAt) {
+        reportFailure(request.ip, 'invite_code');
+        throw new HttpError(404, 'Invalid invite code');
+      }
       // Same answer as a bad code, so a blocked person cannot tell why. Covers the owner blocking them or them blocking the owner.
       if (await isBlockedEitherWay(userId, room.createdBy)) throw new HttpError(404, 'Invalid invite code');
 

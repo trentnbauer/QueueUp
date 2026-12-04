@@ -25,6 +25,7 @@ import { areFriends } from '../services/friendships.js';
 import { isLobbyGameId } from '../services/miniGameScores.js';
 import { lobbyKey, mayOpenLobby, openLobbies, type OpenLobby } from '../services/openLobbies.js';
 import { spinLobbyHub } from '../services/spinLobbyInstance.js';
+import { reportFailure } from '../services/crowdsec.js';
 
 /** Lobbies anyone can open from the Mini games page (no room needed): public, friends only or by invite
  * code. They run in the same hub as a room's lobby (services/spinLobbyHub.ts) under `lobby:<id>`, stay open
@@ -111,6 +112,7 @@ export default async function miniGameLobbyRoutes(app: FastifyInstance) {
       const userId = await request.requireAuth();
       const code = parseLobbyCode(typeof request.body?.code === 'string' ? request.body.code : '');
       const lobby = code ? openLobbies.byCode(code) : undefined;
+      if (!lobby) reportFailure(request.ip, 'lobby_code');
       if (!lobby || (await relation(lobby, userId)).blocked || !spinLobbyHub.hasMembers(lobbyKey(lobby.id))) throw new HttpError(404, 'That code is not an open lobby');
       lobby.allowed.add(userId);
       return toDto(lobby, userId);
@@ -160,7 +162,10 @@ export default async function miniGameLobbyRoutes(app: FastifyInstance) {
       if (displayName.length < GUEST_NAME_MIN || displayName.length > GUEST_NAME_MAX || /\p{C}/u.test(displayName)) throw new HttpError(400, `A name is ${GUEST_NAME_MIN} to ${GUEST_NAME_MAX} characters`);
       await assertTextAllowed(displayName, 'That name');
       const turnstile = await getTurnstileConfig();
-      if (turnstile && !(await verifyTurnstileToken(turnstile.secretKey, typeof body.captcha === 'string' ? body.captcha : undefined, request.ip))) throw new HttpError(403, 'Captcha failed');
+      if (turnstile && !(await verifyTurnstileToken(turnstile.secretKey, typeof body.captcha === 'string' ? body.captcha : undefined, request.ip))) {
+        reportFailure(request.ip, 'captcha');
+        throw new HttpError(403, 'Captcha failed');
+      }
       const code = parseLobbyCode(request.params.ref);
       const lobby = openLobbies.get(request.params.ref) ?? (code ? openLobbies.byCode(code) : undefined);
       const open = !!lobby && !lobby.solo && (lobby.visibility === 'public' || lobby.code === code) && spinLobbyHub.hasMembers(lobbyKey(lobby.id));

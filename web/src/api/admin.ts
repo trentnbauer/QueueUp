@@ -1,6 +1,6 @@
-import { apiGet, apiPost, apiPatch, apiDelete } from './client';
+import { apiGet, apiPost, apiPatch, apiPut, apiDelete } from './client';
 import { getBasePath } from '../utils/basePath';
-import type { AdminMiniGameRatingsResponse, AdminBackupInfo, AdminBackupsResponse, AdminBackupSettings, RestoreBackupResponse, RestoreSessionKeyCode, UpdateBackupSettingsRequest, AdminIntegrationStatus, AdminRoomDetail, AdminRoomSummary, AdminUserSummary, AdminEmailLogEntry, DeletedRoomSummary, IntegrationConfigKey, TunnelStatus } from '@queueup/shared';
+import type { AddCrowdsecBanRequest, AdminCrowdsecSettings, CrowdsecDecisionsResponse, CrowdsecTestResult, UpdateCrowdsecRequest, AdminMiniGameRatingsResponse, AdminBackupInfo, AdminBackupsResponse, AdminBackupSettings, RestoreBackupResponse, RestoreSessionKeyCode, UpdateBackupSettingsRequest, AdminIntegrationStatus, AdminRoomDetail, AdminRoomSummary, AdminUserSummary, AdminEmailLogEntry, DeletedRoomSummary, IntegrationConfigKey, TunnelStatus } from '@queueup/shared';
 
 /** Options for a restore or import whose backup holds encrypted keys made with another session key. */
 export interface RestoreOptions {
@@ -36,6 +36,12 @@ async function sendRestore(path: string, opts: RestoreOptions, file?: File): Pro
 }
 
 export const adminApi = {
+  crowdsec: () => apiGet<AdminCrowdsecSettings>('/api/admin/crowdsec'),
+  saveCrowdsec: (body: UpdateCrowdsecRequest) => apiPut<AdminCrowdsecSettings>('/api/admin/crowdsec', body),
+  testCrowdsec: () => apiPost<CrowdsecTestResult>('/api/admin/crowdsec/test'),
+  crowdsecDecisions: () => apiGet<CrowdsecDecisionsResponse>('/api/admin/crowdsec/decisions'),
+  addCrowdsecBan: (body: AddCrowdsecBanRequest) => apiPost<{ ok: true }>('/api/admin/crowdsec/decisions', body),
+  removeCrowdsecBan: (id: number) => apiDelete(`/api/admin/crowdsec/decisions/${id}`),
   backups: () => apiGet<AdminBackupsResponse>('/api/admin/backups'),
   updateBackupSettings: (body: UpdateBackupSettingsRequest) => apiPatch<{ settings: AdminBackupSettings }>('/api/admin/backups/settings', body),
   createBackup: () => apiPost<{ backup: AdminBackupInfo }>('/api/admin/backups'),
