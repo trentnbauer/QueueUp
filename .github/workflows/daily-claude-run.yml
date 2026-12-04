@@ -81,6 +81,11 @@ jobs:
             (PR opened/merged, or skipped with a comment/note, plus tracking applied) before starting
             the next item, and don't begin Tier 2 while Tier 1 still has unprocessed items:
 
+            Every PR you open needs exactly one release label, which sets the version number when it
+            merges (pass it to `gh pr create --label ...`): `release: fix` for a bug or security fix,
+            `release: minor` for a new feature, `release: major` for a change users must act on, or
+            `release: none` for docs, tests or CI only. Without it the "Release label" check fails.
+
             ---
 
             ## The auto-merge confidence bar

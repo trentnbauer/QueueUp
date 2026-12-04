@@ -2,9 +2,9 @@ name: Build and Publish Dev Docker Image
 
 on:
   # Every push to main (i.e. every merged PR, since this repo merges into main) builds and pushes
-  # a fresh `dev` image - unlike build-docker-image.yml's scheduled/change-gated "latest" build,
-  # there's no daily cap or docker-build-marker diffing here: a dev/staging deployment tracking
-  # this tag is expected to move on every merge, not once a day.
+  # a fresh `dev` image - unlike build-docker-image.yml, which releases a versioned "latest" image
+  # only when the merged pull request's release label asks for one: a dev/staging deployment
+  # tracking this tag is expected to move on every merge, release: none included.
   push:
     branches: [main]
   workflow_dispatch: {}
@@ -122,8 +122,8 @@ jobs:
 
   # Combines the amd64 and arm64 images (pushed by digest above, untagged) into one multi-arch
   # manifest list and applies the real tags to that - same reasoning as build-docker-image.yml's
-  # identical job. Deliberately doesn't create a permanent vX.Y.Z tag or move docker-build-marker -
-  # those belong solely to the scheduled production workflow's release bookkeeping, which this
+  # identical job. Deliberately doesn't create a vX.Y.Z tag or GitHub release -
+  # those belong solely to the production workflow's release bookkeeping, which this
   # per-merge dev workflow doesn't participate in.
   merge:
     needs: [setup, build]
