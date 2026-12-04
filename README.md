@@ -22,6 +22,8 @@ The app also features an interactive "What are we playing?" pick-a-game reel. Th
 
 <img width="700" alt="The pick-a-game reel (light theme)" src="docs/screenshots/desktop-spin-light.png" />
 
+**Try it:** a demo with made-up rooms and games runs at https://trentnbauer.github.io/QueueUp/ (see [docs/demo.md](docs/demo.md)).
+
 ## Mini games
 
 QueueUp also has a collection of small, live **mini games**. Everyone in a lobby plays the same game at the same time on one screen, and they are purely for fun: nothing in them changes which game a spin picks.

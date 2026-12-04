@@ -1,0 +1,53 @@
+name: Publish QueueUp demo
+
+# The GitHub Pages demo (https://trentnbauer.github.io/QueueUp/): the real web app built with
+# vite.demo.config.ts, answering every API call from in-memory sample data (web/src/demo). No server.
+# Needs Settings -> Pages -> Build and deployment -> Source: GitHub Actions.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "packages/shared/**"
+      - "server/src/services/spinLobby.ts"
+      - "package-lock.json"
+      - ".github/workflows/demo-pages.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: demo-pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build shared package
+        run: npm run build -w packages/shared
+      - name: Build the web app with demo data
+        run: npx vite build --config vite.demo.config.ts
+        working-directory: web
+      - name: Serve deep links (Pages answers unknown paths with 404.html)
+        run: |
+          cp web/dist-demo/index.html web/dist-demo/404.html
+          touch web/dist-demo/.nojekyll
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist-demo
+      - id: deployment
+        uses: actions/deploy-pages@v5
