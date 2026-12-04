@@ -24,3 +24,15 @@ It's deliberately **not** a chat app, a social network, a game library manager, 
 This is an actively developed, self-hosted app (Node/TypeScript, Postgres, Redis) and it changes quickly, so keep backups (the app takes one every night by default, see [Configuration](Configuration#backups)) and read the in-app **What's new** after an update. See [Architecture](Architecture) for the stack and [Deployment](Deployment) for running it yourself.
 
 ![A room on desktop](https://raw.githubusercontent.com/trentnbauer/QueueUp/main/docs/screenshots/desktop-room.png)
+
+## Screenshots
+
+The screenshots below are from the repository's demo assets; interface details may change between releases.
+
+![QueueUp Personal Shelf](https://raw.githubusercontent.com/trentnbauer/QueueUp/main/docs/screenshots/desktop-shelf.png)
+
+![QueueUp room voting and picker](https://raw.githubusercontent.com/trentnbauer/QueueUp/main/docs/screenshots/desktop-spin-light.png)
+
+<img src="https://raw.githubusercontent.com/trentnbauer/QueueUp/main/docs/screenshots/mobile-room.png" alt="QueueUp mobile room" width="320" />
+
+See [Features](Features) for additional room, friends, library, settings and mini-game screenshots.
