@@ -186,3 +186,45 @@ Things to know:
 ## Reference
 
 `.env.example` in the repo root is the source of truth and includes inline comments for every one of these — this page is a reference, not a replacement for reading it.
+
+
+## Setup reference
+
+## Authentication
+
+- **Google**: create an OAuth client at [console.cloud.google.com](https://console.cloud.google.com/) (APIs & Services → Credentials), fill in `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`.
+- **Discord**: create an application at [discord.com/developers/applications](https://discord.com/developers/applications) → OAuth2, fill in `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET`.
+- **Steam**: grab a free Web API key at [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey), fill in `STEAM_API_KEY`. Steam uses a different, older login protocol (OpenID 2.0, not OAuth2) and doesn't need a client id/secret — just the key. Steam accounts have no email address, so users who sign in with Steam get a placeholder one under the hood.
+- **Xbox**: reuses the Microsoft app from the Xbox library sync. Add the redirect URI `<APP_BASE_URL>/auth/xbox/callback` to it and set `XBOX_SIGN_IN=true` (steps in `.env.example`). Xbox gives no email address.
+- **Generic OIDC**: any standards-compliant provider (Authelia, Keycloak, Authentik, ...) — fill in `OIDC_ISSUER_URL`/`OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET`.
+
+Each method's `*_REDIRECT_URI` must exactly match what you register with that provider. In the production setup (`docker-compose.prod.yml`), you can leave `*_REDIRECT_URI` unset entirely - it defaults to `${APP_BASE_URL}/auth/<provider>/callback`, since that one server container serves both the API and the frontend. You still need to register that exact URL with the provider; only set `*_REDIRECT_URI` explicitly if your deployment doesn't serve the API from `APP_BASE_URL`'s own origin (local dev's split `:5173`/`:3000` ports being the main example).
+
+## Sign-in captcha (Cloudflare Turnstile)
+
+Optional. Create a widget at [Cloudflare → Turnstile](https://dash.cloudflare.com/?to=/:account/turnstile), add your QueueUp hostname to its allowed hostnames, then set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (or enter them in Administrator settings). With both set, the sign-in page checks visitors with Turnstile before any sign-in starts. Most people never see a challenge, and anyone who does gets Cloudflare's "Verify you are human" box. If Cloudflare can't be reached, sign-in is refused rather than let through. Leave both blank for no captcha.
+
+## Google Analytics
+
+Optional. Create a GA4 property at [Google Analytics](https://analytics.google.com), then set its measurement ID as the `GA_MEASUREMENT_ID` environment variable (it's already listed in `docker-compose.prod.yml`, so add `GA_MEASUREMENT_ID=G-XXXXXXXXXX` to your `.env`), or enter it in Administrator settings → Integrations. With an ID set, each user is asked during setup whether to share usage stats, and can change their answer in Settings → Profile & privacy. Google's script isn't loaded for anyone who hasn't said yes. Page views are sent with room, profile and invite ids stripped out of the address. Leave it blank and the question never appears.
+
+## Cloudflare Tunnel
+
+Optional, and an alternative to opening a port or running a reverse proxy. QueueUp's image includes `cloudflared` and runs it for you:
+
+1. In [Cloudflare Zero Trust](https://one.dash.cloudflare.com/) → Networks → Tunnels, create a tunnel (cloudflared type) and copy its token.
+2. Give the tunnel a public hostname (e.g. `queueup.example.com`) whose service is `http://localhost:3000`.
+3. Set `CLOUDFLARE_TUNNEL_TOKEN` (or paste the token into Administrator settings → Cloudflare Tunnel, which applies straight away), and set `APP_BASE_URL` to `https://queueup.example.com`.
+
+Administrator settings shows whether the tunnel is connected, and the last error if it isn't. If you only reach QueueUp through the tunnel, you can remove the `ports:` mapping from the compose file.
+
+## Steam playtime tracking
+
+Set `PLAYTIME_TRACKING_ENABLED=true` (needs `STEAM_API_KEY` above) to have QueueUp poll each Steam-linked member's playtime every few hours and nudge them to mark a game Playing or Beaten based on it, on the Personal Shelf. Off by default.
+
+This only works for a Steam account whose games list is set to public in their Steam privacy settings - a private profile just returns nothing, silently, same as any other third-party Steam tool.
+
+## Hosting on a sub-path
+
+By default QueueUp expects its own domain or subdomain. If you'd rather run it at `yourdomain.com/queueup` alongside other apps, set `BASE_PATH=/queueup` and update `APP_BASE_URL` to include the same path - no image rebuild or reverse-proxy path-rewriting needed, the container answers on that path directly. See `.env.example` for details.
+

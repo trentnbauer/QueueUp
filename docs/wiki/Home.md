@@ -2,7 +2,7 @@
 
 A self-hosted game backlog and voting system for a friend group — a private **Personal Shelf** plus shared **rooms**, friends with an activity feed and short reviews, real pricing from gg.deals, and a 5-emoji voting scale to decide what to play next.
 
-This wiki covers the app itself: what it does, how it's put together, and how to run it. For the day-to-day "clone it and go" instructions, the [README](https://github.com/trentnbauer/QueueUp#readme) is the fastest path — this wiki goes deeper.
+This wiki covers the app itself: what it does, how it's put together, and how to run it. For production installation, start with [Deployment](Deployment). Explore the [live demo](https://trentnbauer.github.io/QueueUp/) to try the app with sample data.
 
 ## Pages
 
