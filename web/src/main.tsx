@@ -16,6 +16,10 @@ import { UiProvider } from './context/UiContext';
 import { getBasePath } from './utils/basePath';
 import { applyAccent, applyThemeMode, getAccent, getPreferredThemeMode } from './theme/applyThemeMode';
 import './theme/global.css';
+import { DEMO } from './demo/flag';
+
+// The Pages demo plays mini games on your own, right here in the browser (see demo/lobby.ts).
+if (DEMO) void import('./demo/lobby').then((m) => m.installDemoLobby());
 
 // Applied synchronously, before the first render, so the page never flashes the wrong theme.
 applyThemeMode(getPreferredThemeMode());

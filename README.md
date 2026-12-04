@@ -22,6 +22,8 @@ The app also features an interactive "What are we playing?" pick-a-game reel. Th
 
 <img width="700" alt="The pick-a-game reel (light theme)" src="docs/screenshots/desktop-spin-light.png" />
 
+**Try it:** a demo with made-up rooms and games runs at https://trentnbauer.github.io/QueueUp/ (see [docs/demo.md](docs/demo.md)).
+
 ## Mini games
 
 QueueUp also has a collection of small, live **mini games**. Everyone in a lobby plays the same game at the same time on one screen, and they are purely for fun: nothing in them changes which game a spin picks.
@@ -55,6 +57,7 @@ Some other things to note:
 - `PRIVATE_INSTANCE=true` makes everyone on the server a friend of everyone else (for a server shared by one group). Friend codes, requests, Remove friend and blocking are turned off there (reporting still works); see `.env.example`
 - `SIGNUP_MODE=invite` makes new accounts invite-only (a room invite code or an admin-made site invite); existing accounts are unaffected
 - Terms of use (`/terms`) and privacy (`/privacy`) pages ship with a default template. It is a starting point, not legal advice: read it and adjust it for your server. Set `LEGAL_CONTACT`, and `TERMS_FILE` / `PRIVACY_FILE` (Markdown) to replace the text; `REQUIRE_TERMS_ACCEPTANCE=true` makes people accept the terms first
+- Optional [CrowdSec](docs/crowdsec.md) blocking: refuse addresses your CrowdSec has banned, manage bans from the Administrator page, and ban addresses that keep guessing codes or flooding the server
 - Moderation: people can block and report each other (blocking is off on a private instance); administrators work through reports (ban and unban with reasons, force a name change, reset a picture, profile link, room name or review note, banned-words and blocked-names lists) on the Administrator page
 - Administrators come in two tiers: Administrators, and Super administrators who can also delete people and rooms, change roles, and manage integration keys and backups. `ADMIN_EMAILS` makes someone a Super administrator
 

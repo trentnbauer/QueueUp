@@ -2,6 +2,8 @@ import { t } from '../i18n';
 import { getBasePath } from '../utils/basePath';
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  // The Pages demo has no server: its sample data answers instead (loaded only in that build).
+  if (import.meta.env.VITE_QUEUEUP_DEMO === 'true') return (await import('../demo/api')).demoRequest<T>(path, options);
   // Fastify's JSON body parser rejects an empty body when Content-Type: application/json is set
   // (e.g. every DELETE, and POSTs with no body like room-member promotion), so only send that
   // header when there's actually a body to parse.

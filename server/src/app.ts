@@ -27,6 +27,7 @@ import tagRoutes from './routes/tags.js';
 import notificationRoutes from './routes/notifications.js';
 import adminRoutes from './routes/admin.js';
 import adminBackupRoutes from './routes/adminBackups.js';
+import adminCrowdsecRoutes from './routes/adminCrowdsec.js';
 import playniteExtensionRoutes from './routes/playniteExtension.js';
 import healthRoutes from './routes/health.js';
 import versionRoutes from './routes/version.js';
@@ -67,6 +68,7 @@ import { setAppLogger } from './services/appLogger.js';
 import { isCrossOriginWrite } from './util/crossOrigin.js';
 import { loggableUrl } from './util/loggableUrl.js';
 import { parseQueryString } from './util/queryString.js';
+import { banned as crowdsecBanned, reportFailure } from './services/crowdsec.js';
 
 /** Requests slower than this are logged even with per-request logging off (see LOG_REQUESTS). */
 const SLOW_REQUEST_MS = 2000;
@@ -131,6 +133,18 @@ export async function buildApp() {
       },
     },
   });
+  // CrowdSec (services/crowdsec.ts): a visitor it has banned gets nothing but this answer, before rate limiting or any route
+  // runs. The container's health check stays open for its own probe.
+  app.addHook('onRequest', async (request, reply) => {
+    if (request.url !== '/healthz' && (await crowdsecBanned(request.ip))) {
+      return reply.code(403).header('Cache-Control', 'no-store').send({ error: 'Your address is blocked on this server.' });
+    }
+  });
+  // Someone who keeps running into the rate limit is flooding the server: CrowdSec hears about it.
+  app.addHook('onResponse', async (request, reply) => {
+    if (reply.statusCode === 429) reportFailure(request.ip, 'rate_limited');
+  });
+
   await app.register(rateLimit, {
     global: true,
     max: 200,
@@ -215,6 +229,7 @@ export async function buildApp() {
       await instance.register(notificationRoutes);
       await instance.register(adminRoutes);
       await instance.register(adminBackupRoutes);
+      await instance.register(adminCrowdsecRoutes);
       await instance.register(playniteExtensionRoutes);
       await instance.register(pendingLibraryImportRoutes);
       await instance.register(playniteCompletionSuggestionRoutes);

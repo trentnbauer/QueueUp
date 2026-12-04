@@ -17,6 +17,7 @@ import { useIsMobile } from '../ui/useLayout';
 import { st } from '../ui/st';
 import { PageShell, SectionTitle, StatTiles } from './PageShell';
 import { useT } from '../i18n';
+import { DEMO } from '../demo/flag';
 
 const GOLD = 'linear-gradient(90deg, oklch(0.83 0.15 85 / 0.16), oklch(0.83 0.15 85 / 0.04))';
 const MEDALS = ['🥇', '🥈', '🥉'];
@@ -94,7 +95,8 @@ export function GamesPage() {
     }
     void queryClient.invalidateQueries({ queryKey: MINIGAMES_QUERY_KEY });
   };
-  const lobbyButtons = (
+  // The Pages demo plays on your own only: there is no server for a lobby with other people.
+  const lobbyButtons = DEMO ? null : (
     <>
       <Btn height={mobile ? 44 : 42} fontSize={14} onClick={() => setDialog({ kind: 'join' })}>
         {t('games.joinCode')}
@@ -106,8 +108,8 @@ export function GamesPage() {
   );
 
   return (
-    <PageShell title={t('games.title')} hint={t('games.hint')} back={false} action={mobile ? undefined : <div style={st('display:flex;gap:8px')}>{lobbyButtons}</div>}>
-      {mobile && <div style={st('display:grid;grid-template-columns:1fr 1fr;gap:8px')}>{lobbyButtons}</div>}
+    <PageShell title={t('games.title')} hint={t('games.hint')} back={false} action={mobile || DEMO ? undefined : <div style={st('display:flex;gap:8px')}>{lobbyButtons}</div>}>
+      {mobile && !DEMO && <div style={st('display:grid;grid-template-columns:1fr 1fr;gap:8px')}>{lobbyButtons}</div>}
       {liveLobby && <LiveLobbyCard lobby={liveLobby} compact={mobile} onJoin={() => setDialog({ kind: 'lobby', id: liveLobby.id })} />}
       {mobile ? (
         <>

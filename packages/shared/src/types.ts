@@ -3652,3 +3652,70 @@ export interface LibraryFilePreview {
   /** A mapping guessed from the column names, for the picker to start from. */
   suggested: LibraryFileMapping;
 }
+
+// ---------------------------------------------------------------------------------------------
+// CrowdSec (Administrator page): block addresses an existing CrowdSec Security Engine has banned,
+// manage those bans, and report addresses that keep failing. Super administrators only.
+
+/** What QueueUp does while CrowdSec cannot be reached: let people in, or refuse everyone not on the local network. */
+export type CrowdsecFailureMode = 'pass' | 'ban';
+
+/** GET/PUT /api/admin/crowdsec. The bouncer key and machine password are write-only: only whether they are saved. */
+export interface AdminCrowdsecSettings {
+  enabled: boolean;
+  lapiUrl: string;
+  machineId: string;
+  failure: CrowdsecFailureMode;
+  /** Ban addresses that keep failing (see services/crowdsec.ts). Needs the machine. */
+  report: boolean;
+  hasKey: boolean;
+  hasMachinePassword: boolean;
+  /** CROWDSEC_DISABLE=true: nothing is blocked or reported, whatever is saved. */
+  disabledByEnv: boolean;
+  /** The address QueueUp sees for the person asking, so they can tell whether TRUST_PROXY is right. */
+  yourIp: string;
+}
+
+/** PUT /api/admin/crowdsec: any subset. A blank key or password leaves the saved one alone. */
+export interface UpdateCrowdsecRequest {
+  enabled?: boolean;
+  lapiUrl?: string;
+  machineId?: string;
+  failure?: CrowdsecFailureMode;
+  report?: boolean;
+  key?: string;
+  machinePassword?: string;
+}
+
+/** POST /api/admin/crowdsec/test: '' when a credential works, else why not; machine is null when none is saved. */
+export interface CrowdsecTestResult {
+  bouncer: string;
+  machine: string | null;
+}
+
+export interface CrowdsecDecisionDto {
+  id: number;
+  value: string;
+  scope: string;
+  type: string;
+  origin: string;
+  scenario: string;
+  duration: string;
+}
+
+/** GET /api/admin/crowdsec/decisions: the bans in force, apart from community blocklists, which are only counted. */
+export interface CrowdsecDecisionsResponse {
+  items: CrowdsecDecisionDto[];
+  community: number;
+}
+
+/** How long a ban added from the admin page lasts. */
+export const CROWDSEC_BAN_DURATIONS = ['1h', '4h', '24h', '168h', '720h'] as const;
+export type CrowdsecBanDuration = (typeof CROWDSEC_BAN_DURATIONS)[number];
+
+export interface AddCrowdsecBanRequest {
+  /** An address, or a range such as 203.0.113.0/24. */
+  value: string;
+  duration: CrowdsecBanDuration;
+  reason?: string;
+}

@@ -42,6 +42,7 @@ import type {
   RoomPlatform,
 } from '@queueup/shared';
 import { PLATFORM_SYNC_BADGE_KEY } from '@queueup/shared';
+import { reportFailure } from '../services/crowdsec.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -288,7 +289,11 @@ export default async function apiV1Routes(app: FastifyInstance) {
   // here, not on the top-level `app`, is what keeps bearer auth from ever applying to any
   // cookie-authenticated route registered outside this plugin.
   app.addHook('preHandler', async (request) => {
-    const { userId, readOnly } = await resolveApiKey(request.headers.authorization);
+    const { userId, readOnly } = await resolveApiKey(request.headers.authorization).catch((err: unknown) => {
+      // Someone trying keys: CrowdSec hears about it (a missing header too - a guesser sends nothing useful either).
+      reportFailure(request.ip, 'api_key');
+      throw err;
+    });
     // A read-only key can look but not change anything: every route here that writes is a POST,
     // PUT, PATCH or DELETE, so refusing anything but GET/HEAD covers them all (including ones added later).
     if (readOnly && request.method !== 'GET' && request.method !== 'HEAD') {

@@ -11,6 +11,7 @@ import { st } from '../ui/st';
 import { getBasePath } from '../utils/basePath';
 import { AdminAiSection } from './AdminAiSection';
 import { AdminBackups } from './AdminBackups';
+import { AdminCrowdsec } from './AdminCrowdsec';
 import { AdminEmailLog } from './AdminEmailLog';
 import { AdminMiniGameRatings } from './AdminMiniGameRatings';
 import { AdminMiniGameScores } from './AdminMiniGameScores';
@@ -351,6 +352,9 @@ export function AdminPage() {
       <AdminEmailLog />
       <AdminMiniGameRatings />
       {isSuperAdmin && <AdminMiniGameScores />}
+
+      {/* Who may reach the server at all, so for Super administrators only, like the integration keys. */}
+      {isSuperAdmin && <AdminCrowdsec />}
 
       {tunnel && (
         <Collapsible title={t('pages.admin.tunnelKicker')}>

@@ -30,6 +30,7 @@ import { useConfirm } from '../context/ConfirmContext';
 import { useScope } from '../context/ScopeContext';
 import { useUi } from '../context/UiContext';
 import { useRoomSpin } from '../hooks/useRoomSpin';
+import { DEMO } from '../demo/flag';
 import { useShelfSpinTheme } from '../home/shelfSpinTheme';
 import { gamesApi } from '../api/games';
 import { fmtMoney, priceLabel } from '../lib/gameView';
@@ -247,7 +248,8 @@ export function SpinDialog({ onClose }: { onClose: () => void }) {
   const ui = useUi();
   const mobile = useIsMobile();
   const { isShelf, games, room, members, ops } = scope;
-  const roomId = isShelf ? undefined : scope.scopeId;
+  // The Pages demo has no server to share a room's spin, so a room spins here like the shelf does.
+  const roomId = isShelf || DEMO ? undefined : scope.scopeId;
   const shared = useRoomSpin(roomId);
   // In a room the Spin button opens the mini game first; the button there goes on to the spin menu.
   const [stage, setStage] = useState<'game' | 'menu'>('game');

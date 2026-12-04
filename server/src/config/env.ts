@@ -83,6 +83,13 @@ export const envSchema = z.object({
   // seconds, so the container log was mostly that. Requests are no longer logged one by one -
   // only rate-limited (429) and slow ones are, and server errors already log through the error
   // handler. LOG_REQUESTS=true logs every request again, for debugging.
+  // The way back in after a CrowdSec mistake: true switches its blocking and reporting off whatever the
+  // Administrator page says (read in services/crowdsec.ts).
+  CROWDSEC_DISABLE: z
+    .string()
+    .optional()
+    .transform((v) => v === 'true'),
+
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   LOG_REQUESTS: z
     .string()

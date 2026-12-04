@@ -22,6 +22,7 @@ import { areFriends, friendIdsOf } from '../services/friendships.js';
 import { isBlockedEitherWay } from '../services/blocks.js';
 import { env } from '../config/env.js';
 import { unlockActivityBadges } from '../services/badges.js';
+import { reportFailure } from '../services/crowdsec.js';
 
 const FEED_PAGE_SIZE = 30;
 
@@ -353,7 +354,10 @@ export default async function friendRoutes(app: FastifyInstance) {
         if (code.length !== 8) throw new HttpError(400, 'That friend code does not look right');
         const formatted = `${code.slice(0, 4)}-${code.slice(4)}`;
         const owner = await prisma.user.findUnique({ where: { friendCode: formatted }, select: { ...userSelect, friendCodeIssuedAt: true } });
-        if (!owner) throw new HttpError(404, 'No one has that friend code');
+        if (!owner) {
+          reportFailure(request.ip, 'friend_code');
+          throw new HttpError(404, 'No one has that friend code');
+        }
         if (!owner.friendCodeIssuedAt || Date.now() - owner.friendCodeIssuedAt.getTime() >= FRIEND_CODE_TTL_MS) {
           throw new HttpError(410, 'That friend code has expired - ask for a new one');
         }
