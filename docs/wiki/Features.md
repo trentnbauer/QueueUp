@@ -281,3 +281,63 @@ Admins (see `ADMIN_EMAILS` in [Configuration](Configuration#administration)) get
 - **Backups:** nightly by default; change the schedule and how many to keep, back up now, download, delete, restore, or import a backup from another server (see [Configuration](Configuration#backups)).
 - An audit log of admin actions.
 - A download of the server's recent logs.
+
+
+## Illustrated walkthrough
+
+QueueUp has a phone layout and a desktop layout. On desktop the sidebar lists your "Personal Shelf", Friends, Your stats and Mini games, then your rooms (public or shared) and the add-room button, with Account & settings and the notification bell at the bottom. On a phone, a row of tiles across the top switches between your shelf and your rooms. The rooms are where you queue your games with your friends: each room has Games, Journal, People and Recap tabs, and the shelf has Games, Journal and History. Friends have their own activity feed, and a finished game can carry a short review that shows up there and on your public profile.
+
+<img width="900" alt="A room on desktop: the sidebar, the queue with votes, and the Spin button" src="https://raw.githubusercontent.com/trentnbauer/QueueUp/main/docs/screenshots/desktop-room.png" />
+
+<img width="300" alt="A room on a phone" src="https://raw.githubusercontent.com/trentnbauer/QueueUp/main/docs/screenshots/mobile-room.png" /> <img width="300" alt="The Personal Shelf on a phone" src="https://raw.githubusercontent.com/trentnbauer/QueueUp/main/docs/screenshots/mobile-shelf.png" />
+
+Open a game to see the card: everyone's votes, who owns it, its status, price history, "play after", DLC and more.
+
+<img width="900" alt="A game card: the squad vote, status and details" src="https://raw.githubusercontent.com/trentnbauer/QueueUp/main/docs/screenshots/desktop-detail.png" />
+
+The app also features an interactive "What are we playing?" pick-a-game reel. The pick-a-game system has some logic behind its recommendations:
+- Games of the same genre as last completed are ranked lower (to reduce the chance of playing shooter after shooter after shooter)
+- Voting on a game increases its chance to be picked
+- Price, length and "everyone owns it" filters, plus a per-room price limit
+
+<img width="700" alt="The pick-a-game reel (light theme)" src="https://raw.githubusercontent.com/trentnbauer/QueueUp/main/docs/screenshots/desktop-spin-light.png" />
+
+**Try it:** a demo with made-up rooms and games runs at https://trentnbauer.github.io/QueueUp/ (see [docs/demo.md](https://github.com/trentnbauer/QueueUp/blob/main/docs/demo.md)).
+
+## Mini games
+
+QueueUp also has a collection of small, live **mini games**. Everyone in a lobby plays the same game at the same time on one screen, and they are purely for fun: nothing in them changes which game a spin picks.
+
+- **While a spin waits.** When someone starts a spin, the room's waiting room is a mini game everyone can play until enough of you vote to spin. The **Spin** button opens the mini game first.
+- **On your own.** Practise any game solo from the **Mini games** page and chase a personal best.
+- **Open lobbies.** From the **Mini games** page anyone can open a lobby that is public, friends only or by invite code, and play it with whoever joins.
+- **High scores.** The Mini games page keeps a high score list for every game (you, your friends, everyone; all time or this week). Scores come from runs the server saw, so there is no way to post one from a browser.
+- **Guests.** The sign-in page has a **Play mini-games** button: someone without an account can join a public lobby (or one by invite code) with just a display name. Nothing about a guest is stored on the server and their scores are not kept. It is off when `SIGNUP_MODE=invite` or `PRIVATE_INSTANCE=true`.
+
+<img width="440" alt="The Mini games page: the game list, a game's high scores and your numbers" src="https://raw.githubusercontent.com/trentnbauer/QueueUp/main/docs/screenshots/desktop-minigames.png" /> <img width="440" alt="A mini game being played" src="https://raw.githubusercontent.com/trentnbauer/QueueUp/main/docs/screenshots/desktop-lobby.png" />
+
+<img width="440" alt="The sign-in page with the Play mini-games button" src="https://raw.githubusercontent.com/trentnbauer/QueueUp/main/docs/screenshots/desktop-login.png" /> <img width="440" alt="The guest Mini games dialog: an invite code and the public lobbies" src="https://raw.githubusercontent.com/trentnbauer/QueueUp/main/docs/screenshots/desktop-guest-minigames.png" />
+
+See [docs/minigames.md](https://github.com/trentnbauer/QueueUp/blob/main/docs/minigames.md) for how they work and the rules of each game.
+
+## More
+
+Your settings (accounts, libraries, preferences, notifications, AI and your data) live under **Account & settings**, and the **Libraries** page lists every way of bringing your games in.
+
+<img width="700" alt="Settings: the Libraries page" src="https://raw.githubusercontent.com/trentnbauer/QueueUp/main/docs/screenshots/desktop-settings.png" />
+
+Some other things to note:
+- Rooms are set per console (or left on any platform)
+- Games can be linked to each other: DLC to its base game, a bundle to the games inside it, a remaster or remake to its original, and "play after" to a game you want to finish first
+- Optional AI features (suggestions, search in plain words, finding duplicates, matching imported titles, recaps) work with Anthropic, OpenAI, Gemini, Ollama or any OpenAI-compatible server, and are hidden until a provider is set up
+- Notifications can be sent by email too (set `SMTP_*`); each person chooses which alerts they want
+- Marking a game as owned syncs between rooms
+- Discord webhooks for alerts, with a switch per kind of event (games added, suggestions, votes, spins, status changes, reviews, members, member activity)
+- Games can be hidden from friends and your public profile
+- `PRIVATE_INSTANCE=true` makes everyone on the server a friend of everyone else (for a server shared by one group). Friend codes, requests, Remove friend and blocking are turned off there (reporting still works); see `.env.example`
+- `SIGNUP_MODE=invite` makes new accounts invite-only (a room invite code or an admin-made site invite); existing accounts are unaffected
+- Terms of use (`/terms`) and privacy (`/privacy`) pages ship with a default template. It is a starting point, not legal advice: read it and adjust it for your server. Set `LEGAL_CONTACT`, and `TERMS_FILE` / `PRIVACY_FILE` (Markdown) to replace the text; `REQUIRE_TERMS_ACCEPTANCE=true` makes people accept the terms first
+- Optional [CrowdSec](https://github.com/trentnbauer/QueueUp/blob/main/docs/crowdsec.md) blocking: refuse addresses your CrowdSec has banned, manage bans from the Administrator page, and ban addresses that keep guessing codes or flooding the server
+- Moderation: people can block and report each other (blocking is off on a private instance); administrators work through reports (ban and unban with reasons, force a name change, reset a picture, profile link, room name or review note, banned-words and blocked-names lists) on the Administrator page
+- Administrators come in two tiers: Administrators, and Super administrators who can also delete people and rooms, change roles, and manage integration keys and backups. `ADMIN_EMAILS` makes someone a Super administrator
+
