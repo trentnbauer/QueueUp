@@ -23,14 +23,11 @@ permissions:
 
 concurrency:
   group: demo-pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -49,8 +46,22 @@ jobs:
           touch web/dist-demo/.nojekyll
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
+      - name: Validate static Pages output
+        run: |
+          test -s web/dist-demo/index.html
+          test -s web/dist-demo/404.html
+          test -z "$(find web/dist-demo -type l -print -quit)"
+          test -z "$(find web/dist-demo -type f -links +1 -print -quit)"
+          du -sh web/dist-demo
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: web/dist-demo
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v4
