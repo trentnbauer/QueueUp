@@ -53,7 +53,7 @@ jobs:
           test -z "$(find web/dist-demo -type l -print -quit)"
           test -z "$(find web/dist-demo -type f -links +1 -print -quit)"
           du -sh web/dist-demo
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: web/dist-demo
   deploy:
