@@ -6,7 +6,12 @@ QueueUp is a self-hosted game backlog for you and your friends. Build your perso
 
 **[Try the live demo](https://trentnbauer.github.io/QueueUp/)** · [Documentation & setup](https://github.com/trentnbauer/QueueUp/wiki)
 
-![QueueUp communal room](docs/screenshots/desktop-room.png)
+## Screenshots
+
+![Personal Shelf](docs/screenshots/shelf.webp)
+
+| ![A shared room](docs/screenshots/room.webp) | ![A game and its votes](docs/screenshots/detail.webp) | ![Spinning for tonight's game](docs/screenshots/spin.webp) |
+|---|---|---|
 
 ## What you can do
 
