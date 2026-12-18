@@ -15,33 +15,33 @@
     "backfill:badges": "tsx src/scripts/backfillBadges.ts"
   },
   "dependencies": {
-    "@fastify/compress": "^9.3.1",
+    "@fastify/compress": "^9.4.2",
     "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^13.2.1",
     "@fastify/rate-limit": "^11.3.0",
-    "@fastify/session": "^11.2.1",
+    "@fastify/session": "^11.2.2",
     "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.8",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@queueup/shared": "*",
     "dotenv": "^18.0.10",
-    "fastify": "^5.12.8",
+    "fastify": "^5.12.9",
     "fastify-plugin": "^6.0.1",
-    "ioredis": "^6.1.1",
-    "nodemailer": "^10.6.3",
+    "ioredis": "^6.2.0",
+    "nodemailer": "^10.6.7",
     "openid-client": "^6.9.1",
     "pino-pretty": "^13.2.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "@types/nodemailer": "^8.0.2",
     "@types/ws": "^8.18.2",
     "dotenv-cli": "^11.1.0",
     "prisma": "^7.10.1",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^7.0.2"
   }
 }
