@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db/client.js';
 import { HttpError } from '../util/httpError.js';
-import { requireMembership, getRoomPlatform, getRoom } from '../services/roomAccess.js';
+import { requireMembership, getRoomPlatform, getRoom, NOT_IN_DELETED_ROOM } from '../services/roomAccess.js';
 import {
   loadGameOr404,
   requireGameReadAccess,
@@ -2221,7 +2221,8 @@ export default async function gameRoutes(app: FastifyInstance) {
         // #361 added this table, or completed some other way that doesn't go through
         // recordStatusTransition) - updatedAt remains the fallback for exactly those.
         prisma.game.findMany({
-          where: { addedBy: userId, status: 'done' },
+          // Replay is a game already beaten (same set as BEATEN_STATUSES below), so one finished this year still counts once it is queued to play again.
+          where: { addedBy: userId, status: { in: ['done', 'replay'] }, ...NOT_IN_DELETED_ROOM },
           select: {
             id: true,
             title: true,
@@ -2661,7 +2662,7 @@ export default async function gameRoutes(app: FastifyInstance) {
         // below - it must NOT be used for backlogCount (issue #587): a real backlog past
         // MAX_GAMES_PER_LIST would silently report the cap instead of the true size.
         prisma.game.findMany({
-          where: { addedBy: userId, status: 'backlog', archivedAt: null },
+          where: { addedBy: userId, status: 'backlog', archivedAt: null, ...NOT_IN_DELETED_ROOM },
           select: { id: true, title: true, coverImageUrl: true, status: true, createdAt: true, updatedAt: true, votes: { select: { createdAt: true } } },
           orderBy: { updatedAt: 'asc' },
           take: MAX_GAMES_PER_LIST,
@@ -2670,7 +2671,7 @@ export default async function gameRoutes(app: FastifyInstance) {
         // the sample above. mostNeglectedGame/ageDistribution stay approximated from the capped
         // sample above (acceptable there), but the headline count must be exact.
         prisma.game.count({
-          where: { addedBy: userId, status: 'backlog', archivedAt: null },
+          where: { addedBy: userId, status: 'backlog', archivedAt: null, ...NOT_IN_DELETED_ROOM },
         }),
         // Done/Replay only (BEATEN_STATUSES, same set BeatenStrip/CrossRoomBeaten group together) -
         // a PlayLog entry's finishedAt is also set on a Dropped transition (see
@@ -2681,7 +2682,7 @@ export default async function gameRoutes(app: FastifyInstance) {
         // updatedAt-as-completion-date fallback for games predating this table. orderBy finishedAt
         // descending + the cap below means "your most recent N playthroughs" if it ever bites.
         prisma.playLog.findMany({
-          where: { finishedAt: { not: null }, game: { addedBy: userId, archivedAt: null, status: BEATEN_STATUSES } },
+          where: { finishedAt: { not: null }, game: { addedBy: userId, archivedAt: null, status: BEATEN_STATUSES, ...NOT_IN_DELETED_ROOM } },
           select: { startedAt: true, finishedAt: true, startPlaytimeMinutes: true, finishPlaytimeMinutes: true },
           orderBy: { finishedAt: 'desc' },
           take: BACKLOG_INSIGHTS_PLAYLOG_LIMIT,
@@ -2699,7 +2700,7 @@ export default async function gameRoutes(app: FastifyInstance) {
         backlogAgeRanges(now).map(async ({ label, gt, lte }) => ({
           label,
           count: await prisma.game.count({
-            where: { addedBy: userId, status: 'backlog', archivedAt: null, createdAt: { ...(gt && { gt }), ...(lte && { lte }) } },
+            where: { addedBy: userId, status: 'backlog', archivedAt: null, ...NOT_IN_DELETED_ROOM, createdAt: { ...(gt && { gt }), ...(lte && { lte }) } },
           }),
         })),
       );
