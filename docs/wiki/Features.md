@@ -191,6 +191,8 @@ Members can be added directly only from your friends (on a private instance, tha
   - a reminder when Playnite hasn't synced for a couple of days
   - a library sync that failed, with the reason (see [Library sync](#library-sync))
 
+  Price drops, playtime nudges and other notifications with a button also pop up in the corner while you're using QueueUp. When you come back after time away, only the last few minutes' worth pop up; the rest wait in the bell.
+
   Your own actions don't notify you. Each type can be switched off in-app or sent by email under Settings → Notifications (email needs [SMTP](Configuration#email-alerts-smtp) and a confirmed alert email).
 - **Activity feed reactions:** react to a friend's feed entry; you see names for reactors who are your friends, others are counted.
 - **Share my activity with friends** (Settings → Sharing): turn off to hide your activity from friends' feeds.

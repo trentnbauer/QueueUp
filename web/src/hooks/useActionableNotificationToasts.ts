@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router';
@@ -11,6 +11,9 @@ import { recentlyReportedAiResult, wasShownAsAiError } from '../ai/backgroundAi'
 import { t } from '../i18n';
 
 const POLL_INTERVAL_MS = 30_000;
+/** Only notifications this recent when the app opens pop up as toasts. Anything older (say, a week of price lows
+ * after time away) waits quietly in the notification list instead of covering the screen. */
+const TOAST_MAX_AGE_ON_OPEN_MS = 5 * 60_000;
 
 /** Bridges the notification feed to bottom-right toasts (issue #554, built on #553's
  * infrastructure) for notification types that carry an action - `playtime_mark_playing` (its own
@@ -28,6 +31,7 @@ export function useActionableNotificationToasts() {
   const { showToast } = useToast();
   const ui = useUi();
   const queryClient = useQueryClient();
+  const [toastSince] = useState(() => Date.now() - TOAST_MAX_AGE_ON_OPEN_MS);
 
   const { data } = useQuery({
     queryKey: ['notifications', 'feed'],
@@ -55,6 +59,7 @@ export function useActionableNotificationToasts() {
 
   useEffect(() => {
     for (const notification of data?.notifications ?? []) {
+      if (Date.parse(notification.createdAt) < toastSince) continue;
       // A sync found games on a console the person had unticked: ask before adding it back.
       if (notification.type === 'platform_unowned' && notification.platform && !notification.read) {
         const platform = notification.platform;
@@ -202,5 +207,5 @@ export function useActionableNotificationToasts() {
     // markRead/markPlaying/switchView are stable across renders (useMutation identity /
     // useState setter), and including them would re-run this for every unrelated render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, showToast]);
+  }, [data, showToast, toastSince]);
 }
