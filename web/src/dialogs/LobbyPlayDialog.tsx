@@ -11,7 +11,7 @@ import { Btn, Kicker } from '../ui/primitives';
 import { st } from '../ui/st';
 import { getBasePath } from '../utils/basePath';
 import { useT } from '../i18n';
-import { LobbyPanel } from './LobbyPanel';
+import { LobbyPanel } from './LazyLobbyPanel';
 
 /** What a link to a lobby names: its invite code when it has one (the only way into a code lobby), otherwise its id. */
 export function lobbyRef(lobby: Pick<MiniGameLobbyDto, 'id' | 'code'>): string {

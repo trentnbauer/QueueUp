@@ -9,7 +9,7 @@ import { LobbyPlayDialog } from '../dialogs/LobbyPlayDialog';
 import { OpenLobbyDialog } from '../dialogs/OpenLobbyDialog';
 import { PlaySoloDialog } from '../dialogs/PlaySoloDialog';
 import { MINIGAMES_QUERY_KEY, useMiniGameBests, useMiniGameMe, useMiniGameScores, useOpenLobbies } from '../hooks/useMiniGames';
-import { LOBBY_GAME_VIEWS } from '../lobbyGames';
+import { lobbyGameNameKey, lobbyGameTaglineKey } from '../lobbyGames/names';
 import { lobbyHeadline } from '../lobbyGames/lobbyText';
 import { SOURCE_KEYS, formatScore, whenKey } from '../lobbyGames/scoreText';
 import { Avatar, Btn, SearchField, Segmented, inputField, inputPill } from '../ui/primitives';
@@ -31,13 +31,13 @@ export function GamesPage() {
   const [period, setPeriod] = useState<MiniGameScorePeriod>('all');
   const [playing, setPlaying] = useState<LobbyGameId | null>(null);
   const { data: bests } = useMiniGameBests();
-  const gameName = t(LOBBY_GAME_VIEWS[selected].nameKey);
+  const gameName = t(lobbyGameNameKey(selected));
   const [query, setQuery] = useState('');
   // A to Z by name in the current language, narrowed by what was typed (name or tagline). New games slot in on their own.
   const games = useMemo(() => {
     const q = query.trim().toLowerCase();
     return [...LOBBY_GAME_IDS]
-      .map((id) => ({ id, name: t(LOBBY_GAME_VIEWS[id].nameKey), tagline: t(LOBBY_GAME_VIEWS[id].taglineKey) }))
+      .map((id) => ({ id, name: t(lobbyGameNameKey(id)), tagline: t(lobbyGameTaglineKey(id)) }))
       .filter((g) => !q || g.name.toLowerCase().includes(q) || g.tagline.toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((g) => g.id);
@@ -177,7 +177,6 @@ function GameStrip({ ids, selected, bests, ranks, onSelect }: { ids: LobbyGameId
   return (
     <div ref={strip} style={st('display:flex;gap:10px;overflow-x:auto;margin:0 -16px;padding:0 16px 4px')}>
       {ids.map((id) => {
-        const view = LOBBY_GAME_VIEWS[id];
         const best = bests?.[id] ?? null;
         const rank = ranks?.[id] ?? null;
         const top = rank === 1;
@@ -191,10 +190,10 @@ function GameStrip({ ids, selected, bests, ranks, onSelect }: { ids: LobbyGameId
             style={st(`position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:14px;border-radius:18px;flex-shrink:0;width:148px;background:${background};${isSelected ? 'box-shadow:inset 0 0 0 1.5px var(--acc);' : ''}`)}
           >
             {/* The whole card selects the game for the leaderboard. */}
-            <button type="button" aria-pressed={isSelected} aria-label={t(view.nameKey)} onClick={() => onSelect(id)} style={st('position:absolute;inset:0;border:none;border-radius:18px;background:transparent;padding:0;cursor:pointer')} />
+            <button type="button" aria-pressed={isSelected} aria-label={t(lobbyGameNameKey(id))} onClick={() => onSelect(id)} style={st('position:absolute;inset:0;border:none;border-radius:18px;background:transparent;padding:0;cursor:pointer')} />
             <span style={st('display:flex;flex-direction:column;gap:3px;pointer-events:none')}>
-              <span style={st('font:600 14.5px var(--font-ui)')}>{t(view.nameKey)}</span>
-              <span style={st('font:400 12px/1.35 var(--font-ui);color:var(--muted)')}>{t(view.taglineKey)}</span>
+              <span style={st('font:600 14.5px var(--font-ui)')}>{t(lobbyGameNameKey(id))}</span>
+              <span style={st('font:400 12px/1.35 var(--font-ui);color:var(--muted)')}>{t(lobbyGameTaglineKey(id))}</span>
             </span>
             <span style={st('display:flex;flex-direction:column;gap:2px;padding-top:10px;border-top:1px solid var(--chip);pointer-events:none')}>
               <span style={st('font:500 10.5px var(--font-mono);letter-spacing:.06em;color:var(--faint)')}>{t('games.yourBest')}</span>
@@ -276,7 +275,7 @@ function GameList({ ids, query, onQuery, selected, bests, ranks, onSelect }: { i
               <span title={rank === null ? undefined : rankTitle(rank)} aria-label={rank === null ? undefined : rankTitle(rank)} style={st('width:22px;flex-shrink:0;text-align:center;line-height:1')}>
                 {rank !== null && (rank <= 3 ? <span style={st('font-size:15px')}>{MEDALS[rank - 1]}</span> : <span style={st('font:600 12px var(--font-mono);color:var(--rank)')}>{rank}</span>)}
               </span>
-              <span style={st('flex:1;min-width:0;font:600 14px var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis')}>{t(LOBBY_GAME_VIEWS[id].nameKey)}</span>
+              <span style={st('flex:1;min-width:0;font:600 14px var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis')}>{t(lobbyGameNameKey(id))}</span>
               <span style={st(`font:600 12px var(--font-mono);color:${top ? 'var(--star)' : 'var(--muted)'}`)}>{best === null ? '—' : formatScore(id, best)}</span>
             </button>
           );
@@ -290,7 +289,6 @@ function GameList({ ids, query, onQuery, selected, bests, ranks, onSelect }: { i
 function GameHero({ game, gameName, onPlay }: { game: LobbyGameId; gameName: string; onPlay: () => void }) {
   const t = useT();
   const { data } = useMiniGameMe(game);
-  const view = LOBBY_GAME_VIEWS[game];
   const stats = [
     { v: data?.best != null ? formatScore(game, data.best) : '—', l: t('games.you.best') },
     { v: data?.friendRank ? t('games.you.rank', { n: data.friendRank }) : '—', l: t(data?.friendCount === 1 ? 'games.you.amongFriends.one' : 'games.you.amongFriends.other', { n: data?.friendCount ?? 0 }) },
@@ -302,7 +300,7 @@ function GameHero({ game, gameName, onPlay }: { game: LobbyGameId; gameName: str
       <div style={st('display:flex;align-items:flex-end;gap:16px')}>
         <div style={st('flex:1;min-width:0;display:flex;flex-direction:column;gap:6px')}>
           <span style={st('font:700 30px/1.05 var(--font-display);letter-spacing:-0.02em')}>{gameName}</span>
-          <span style={st('font:400 14px/1.4 var(--font-ui);color:var(--muted)')}>{t(view.taglineKey)}</span>
+          <span style={st('font:400 14px/1.4 var(--font-ui);color:var(--muted)')}>{t(lobbyGameTaglineKey(game))}</span>
         </div>
         <Btn kind="accent" height={46} fontSize={14} weight={800} style={{ boxShadow: '0 6px 20px var(--accA30)', flexShrink: 0 }} onClick={onPlay}>
           {t('games.playGame', { game: gameName })}
@@ -500,7 +498,7 @@ function LiveLobbyCard({ lobby, compact, onJoin }: { lobby: MiniGameLobbyDto; co
     : lobby.visibility === 'friends'
       ? t('games.live.kickerFriends')
       : t('games.live.kickerPublic');
-  const title = lobbyHeadline(lobby, user?.id ?? '', t, (id) => t(LOBBY_GAME_VIEWS[id].nameKey));
+  const title = lobbyHeadline(lobby, user?.id ?? '', t, (id) => t(lobbyGameNameKey(id)));
   return (
     <div
       style={st(
