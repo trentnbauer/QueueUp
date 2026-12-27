@@ -3,13 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import { GUEST_NAME_MAX, GUEST_NAME_MIN, parseLobbyCode, type GuestJoinResponse, type MiniGameLobbyDto, type PublicMiniGameLobbyDto, type RoomMember } from '@queueup/shared';
 import { miniGamesApi } from '../api/miniGames';
 import { usePublicLobbies } from '../hooks/useMiniGames';
-import { LOBBY_GAME_VIEWS } from '../lobbyGames';
+import { lobbyGameNameKey } from '../lobbyGames/names';
 import { lobbyHeadline } from '../lobbyGames/lobbyText';
 import { Dialog } from '../ui/Dialog';
 import { Avatar, Banner, Btn, Kicker } from '../ui/primitives';
 import { st } from '../ui/st';
 import { useT } from '../i18n';
-import { LobbyPanel } from './LobbyPanel';
+import { LobbyPanel } from './LazyLobbyPanel';
 
 /** The only thing about a guest kept anywhere: their last display name, in this browser. Never sent except as the in-lobby label. */
 const NAME_KEY = 'sq-guest-name';
@@ -126,7 +126,7 @@ function PublicLobbyRow({ lobby, onJoin }: { lobby: PublicMiniGameLobbyDto; onJo
           <span style={st('width:8px;height:8px;border-radius:50%;background:var(--mint)')} />
           {t('games.live.kickerPublic')}
         </span>
-        <span style={st('font:700 17px var(--font-display);letter-spacing:-.02em;text-wrap:pretty')}>{lobbyHeadline(asLobby, '', t, (id) => t(LOBBY_GAME_VIEWS[id].nameKey))}</span>
+        <span style={st('font:700 17px var(--font-display);letter-spacing:-.02em;text-wrap:pretty')}>{lobbyHeadline(asLobby, '', t, (id) => t(lobbyGameNameKey(id)))}</span>
       </div>
       <div style={st('display:flex;align-items:center;margin-left:16px')}>
         {lobby.players.map((p, i) => (

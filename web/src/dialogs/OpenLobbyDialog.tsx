@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { LOBBY_GAME_IDS, type LobbyGameId, type MiniGameLobbyDto, type MiniGameLobbyVisibility } from '@queueup/shared';
 import { miniGamesApi } from '../api/miniGames';
 import { useFriends } from '../hooks/useFriends';
-import { LOBBY_GAME_VIEWS } from '../lobbyGames';
+import { lobbyGameNameKey } from '../lobbyGames/names';
 import { Dialog } from '../ui/Dialog';
 import { Banner, Btn, ChipToggle, Group, Kicker } from '../ui/primitives';
 import { useIsMobile } from '../ui/useLayout';
@@ -102,7 +102,7 @@ export function OpenLobbyDialog({ onClose, onOpened }: { onClose: () => void; on
         </ChipToggle>
         {LOBBY_GAME_IDS.map((id) => (
           <ChipToggle key={id} on={game === id} height={36} onClick={() => setGame(id)}>
-            {t(LOBBY_GAME_VIEWS[id].nameKey)}
+            {t(lobbyGameNameKey(id))}
           </ChipToggle>
         ))}
       </div>

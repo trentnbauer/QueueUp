@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { adminApi } from '../api/admin';
-import { LOBBY_GAME_VIEWS } from '../lobbyGames';
+import { lobbyGameNameKey } from '../lobbyGames/names';
 import { Btn, Collapsible } from '../ui/primitives';
 import { st } from '../ui/st';
 import { useT } from '../i18n';
@@ -38,7 +38,7 @@ export function AdminMiniGameRatings(): ReactNode {
           </div>
           {games.map((g) => (
             <div key={g.game} style={st('display:grid;grid-template-columns:minmax(0,1fr) 54px 54px 54px 54px 82px;gap:8px;align-items:center;padding:10px 14px;background:var(--surf);font:500 13px var(--font-mono)')}>
-              <span style={st('font:600 13.5px var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis')}>{t(LOBBY_GAME_VIEWS[g.game].nameKey)}</span>
+              <span style={st('font:600 13.5px var(--font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis')}>{t(lobbyGameNameKey(g.game))}</span>
               <span style={st('text-align:right')}>{g.up}</span>
               <span style={st('text-align:right')}>{g.down}</span>
               <span style={st('text-align:right')}>{g.total}</span>

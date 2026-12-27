@@ -42,7 +42,7 @@ import { playSound } from '../lib/sound';
 import { celebratePick, prefersReducedMotion } from '../ui/PickCelebration';
 import { ConfettiBurst, KICK_ANIMATION, setSpinEffects, spinEffectsOn, useSpinHype } from '../ui/spinHype';
 import { MODE_EXPLAINER, ModeStage } from './spinModes';
-import { LobbyPanel } from './LobbyPanel';
+import { LobbyPanel } from './LazyLobbyPanel';
 import { showMiniGameFirst } from './lobby/spinStage';
 import { nameOf } from './spinModes/shared';
 import { t, useT, type MessageKey } from '../i18n';

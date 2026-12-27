@@ -17,7 +17,7 @@ import { roomsApi } from '../api/rooms';
 import { useAuth } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { useScope } from '../context/ScopeContext';
-import { RoomLobbyDialog } from './LobbyPanel';
+import { RoomLobbyDialog } from './LazyLobbyPanel';
 import { useUi } from '../context/UiContext';
 import { useFriends } from '../hooks/useFriends';
 import { useRooms } from '../hooks/useRooms';
