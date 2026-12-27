@@ -47,7 +47,8 @@ export function computeRoomYearInReview(games: Game[], now: number = Date.now())
   windowStart.setUTCDate(Math.min(originalDate, lastDayOfTargetMonth));
   const windowStartMs = windowStart.getTime();
 
-  const completed = games.filter((g) => g.status === 'done' && new Date(g.updatedAt).getTime() >= windowStartMs);
+  // Replay is a game already beaten, so one finished this year still counts once it is queued to play again.
+  const completed = games.filter((g) => (g.status === 'done' || g.status === 'replay') && new Date(g.updatedAt).getTime() >= windowStartMs);
 
   const genreCounts = new Map<string, number>();
   for (const g of completed) {

@@ -74,9 +74,9 @@ function frame(id: LobbyGameId, snapshot: LobbyGameSnapshot, held = { dx: 1, dy:
     snapshot,
     me: 'a',
     users: new Map(),
-    ease: (_key, x, y) => ({ x, y }),
-    color: (_name, fallback) => fallback,
-    t: (key, params) => translate('en', key, params),
+    ease: (_key: string, x: number, y: number) => ({ x, y }),
+    color: (_name: string, fallback: string) => fallback,
+    t: (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) => translate('en', key, params),
     fx,
     held,
   } as never);

@@ -1,5 +1,6 @@
 import type { BadgeDefinition } from '@queueup/shared';
 import { prisma } from '../db/client.js';
+import { NOT_IN_DELETED_ROOM } from './roomAccess.js';
 import { unlockBadges } from './badges.js';
 import { recordAchievementProgress } from './achievementProgress.js';
 import { getAchievementCounts, getAchievementDetails } from './steamLibrary.js';
@@ -86,7 +87,7 @@ export async function findDetectedSteamCompletions(
       // scan shouldn't second-guess that.
       status: { notIn: ['done', 'dropped', 'replay', 'wont_play'] },
       steamAppid: { not: null },
-      ...(personalShelfOnly ? { roomId: null } : {}),
+      ...(personalShelfOnly ? { roomId: null } : NOT_IN_DELETED_ROOM),
     },
     select: {
       id: true,

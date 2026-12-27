@@ -76,6 +76,11 @@ describe('computeRoomYearInReview', () => {
     expect(result.completedGames.map((g) => g.id)).toEqual(['recent']);
   });
 
+  it('still counts a game finished in the window that is now on Replay', () => {
+    const replay = makeGame({ id: 'replay', status: 'replay', updatedAt: IN_WINDOW });
+    expect(computeRoomYearInReview([replay], NOW).completedGames.map((g) => g.id)).toEqual(['replay']);
+  });
+
   it('tallies genre spread across completed games, highest first', () => {
     const a = makeGame({ id: 'a', status: 'done', updatedAt: IN_WINDOW, genre: 'RPG' });
     const b = makeGame({ id: 'b', status: 'done', updatedAt: IN_WINDOW, genre: 'RPG' });

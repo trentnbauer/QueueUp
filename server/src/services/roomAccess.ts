@@ -1,9 +1,12 @@
 import { randomInt } from 'node:crypto';
-import type { RoomMember } from '@prisma/client';
+import type { Prisma, RoomMember } from '@prisma/client';
 import { prisma } from '../db/client.js';
 import { redis } from './redisClient.js';
 import { HttpError } from '../util/httpError.js';
 import type { RoomPlatform } from '@queueup/shared';
+
+/** A game on the Personal Shelf or in a room that has not been deleted (#1103): a deleted room's games are hidden from everyone until it is restored. */
+export const NOT_IN_DELETED_ROOM = { OR: [{ roomId: null }, { room: { deletedAt: null } }] } satisfies Prisma.GameWhereInput;
 
 /** Null return means the room has no platform restriction (issue #473, "any platform"). */
 export async function getRoomPlatform(roomId: string): Promise<RoomPlatform | null> {
