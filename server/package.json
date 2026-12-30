@@ -15,11 +15,11 @@
     "backfill:badges": "tsx src/scripts/backfillBadges.ts"
   },
   "dependencies": {
-    "@fastify/compress": "^9.4.2",
+    "@fastify/compress": "^9.4.3",
     "@fastify/cookie": "^11.1.6",
     "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^13.2.1",
-    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/rate-limit": "^11.3.1",
     "@fastify/session": "^11.2.2",
     "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.8",
